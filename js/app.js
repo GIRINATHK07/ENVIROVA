@@ -668,7 +668,14 @@ function renderZonesPriority() {
       <td class="mono"><strong>#${i + 1}</strong></td>
       <td><strong>${esc(zone.name)}</strong></td>
       <td><span class="tag ${v.composite >= 80 ? 'tag-critical' : v.composite >= 65 ? 'tag-high' : 'tag-moderate'}">${v.priority}</span></td>
-      <td class="mono"><strong>${v.composite}</strong>/100</td>
+      <td class="mono">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong>${v.composite}</strong>
+          <div style="width:62px;height:6px;border-radius:999px;background:rgba(255,255,255,0.09);overflow:hidden;">
+            <div style="width:${v.composite}%;height:100%;background:${v.composite >= 80 ? '#ef4444' : v.composite >= 65 ? '#f97316' : '#10b981'};"></div>
+          </div>
+        </div>
+      </td>
       <td class="mono">${zone.last_risk_score ?? '--'}%</td>
       <td class="mono">${zone.slope_deg}°</td>
       <td class="mono">${zone.settlement_distance_km} km</td>
@@ -1257,7 +1264,46 @@ function bindEvents() {
   });
 
   // Hackathon Pitch Demo Hub
-  $('btnOpenPitch')?.addEventListener('click', () => { renderSystemHealth(); openModal('pitchModal'); });
+  $('btnOpenPitch')?.addEventListener('click', () => {
+    renderSystemHealth();
+    const appUrl = window.location.origin;
+    if ($('pitchUrlText')) $('pitchUrlText').textContent = appUrl;
+    if ($('pitchQrImg')) {
+      $('pitchQrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(appUrl)}`;
+    }
+    openModal('pitchModal');
+  });
+  $('btnCopyAppUrl')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.origin);
+      toast('Live ENVIROVA link copied to clipboard!');
+    } catch {
+      toast(`App URL: ${esc(window.location.origin)}`);
+    }
+  });
+  $('btnScanAllZones')?.addEventListener('click', async () => {
+    const btn = $('btnScanAllZones');
+    if (btn) { btn.disabled = true; btn.textContent = 'Scanning all…'; }
+    try {
+      let breached = 0;
+      await Promise.all(
+        state.forestAreas.map(async (z) => {
+          const w = await fetchLiveWeather(z.latitude, z.longitude, {
+            forceOffline: isOffline(),
+            vegetationMoisture: z.vegetation_moisture,
+            historicalFireCount: z.historical_fire_count
+          });
+          const pred = await evaluateZoneAndAutoAlert(z, w, 'Multi-Zone Live Sweep');
+          if (pred?.shouldAutoAlert) breached++;
+        })
+      );
+      logActivity(`Multi-zone live sweep finished across ${state.forestAreas.length} zones (${breached} alert trigger${breached === 1 ? '' : 's'}).`, breached ? 'critical' : 'emerald');
+      renderAll();
+      toast(`Scanned all <strong>${state.forestAreas.length}</strong> forest zones live! ${breached ? `(${breached} auto-alert threshold breach)` : 'All zones updated.'}`, breached ? 'critical' : 'info');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '↻ Scan All Zones Live'; }
+    }
+  });
   $('btnDemoExtremeAlert')?.addEventListener('click', async () => {
     closeModal('pitchModal');
     const z = getSelectedZone();
