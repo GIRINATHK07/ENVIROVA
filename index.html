@@ -671,7 +671,10 @@
                 <h3>Forest Zone Vulnerability Prioritisation</h3>
                 <p class="card-subtitle">Ranked by AI risk score, active hotspots, slope, settlement proximity &amp; fire history</p>
               </div>
-              <input class="input" id="zoneSearchInput" placeholder="Search forest zone…" style="max-width:220px;" />
+              <div class="flex-row">
+                <input class="input" id="zoneSearchInput" placeholder="Search forest zone…" style="max-width:210px;" />
+                <button class="btn btn-primary btn-sm" id="btnScanAllZones">↻ Scan All Zones Live</button>
+              </div>
             </div>
             <div class="table-wrap">
               <table class="data-table">
@@ -935,6 +938,15 @@
         <button class="btn btn-danger" id="btnDemoExtremeAlert">🚨 Demo 43°C / 17% Auto-Alert</button>
         <button class="btn btn-primary" id="btnDemoNasaRefresh">🛰 Fetch NASA Live Wildfires</button>
         <button class="btn" id="btnCopyPitchSummary">📋 Copy Hackathon Summary</button>
+        <button class="btn" id="btnCopyAppUrl">🔗 Copy Live App Link</button>
+      </div>
+      <div class="flex-row mt-2" style="align-items:center;gap:14px;padding:10px;border-radius:11px;border:1px solid var(--border);background:rgba(5,9,8,0.6);">
+        <img id="pitchQrImg" alt="QR code to open Envirova" width="76" height="76" style="border-radius:8px;background:#fff;padding:4px;" />
+        <div style="font-size:0.78rem;color:var(--text-muted);">
+          <strong style="color:var(--text);display:block;margin-bottom:3px;">📱 Scan to Open ENVIROVA on Mobile</strong>
+          Judges can scan this QR code to open the live PWA app directly on their phone — works online &amp; offline.<br/>
+          <span class="mono" id="pitchUrlText" style="color:#6ee7b7;font-size:0.72rem;"></span>
+        </div>
       </div>
       <p class="dim mt-2" style="font-size:0.74rem;margin-bottom:0;">
         Live APIs active with zero paid keys: <code>eonet.gsfc.nasa.gov</code> · <code>api.open-meteo.com</code> · <code>air-quality-api.open-meteo.com</code> · <code>geocoding-api.open-meteo.com</code> · <code>Supabase Realtime</code>
