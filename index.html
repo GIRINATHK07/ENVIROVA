@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Envirova — Forest Fire Detection, AI Risk &amp; Emergency Command</title>
+  <meta name="description" content="Envirova: Satellite fire detection, GPS auto-alerts (>42°C & <30% RH / AI >80%), live risk heatmap, spread simulation, smoke detection, rainfall forecast, routing, offline alerts, and Supabase storage." />
+  <meta name="theme-color" content="#10b981" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5C14.8 6.8 19 9.1 19 14.2a7 7 0 1 1-14 0c0-3.1 1.7-5.7 3.5-7.8.4 1.8 1.5 2.9 2.6 3.2C10.3 7.2 10.6 4.7 12 2.5Z" fill="#f97316"/>
+            <path d="M12 10.2c1.2 1.9 3 3.1 3 5.2a3 3 0 0 1-6 0c0-2.1 1.8-3.3 3-5.2Z" fill="#fde047"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong>ENVIROVA</strong>
+          <span>Wildfire Command</span>
+        </div>
+      </div>
+
+      <div class="nav-group-label">Live Operations</div>
+      <nav class="nav-list" id="navList">
+        <button class="nav-item active" data-view="command">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+          Command Map
+        </button>
+        <button class="nav-item" data-view="gps-alerts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          GPS &amp; AI Auto-Alert
+          <span class="nav-badge" id="navAlertBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="satellite">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c1 4 4 6 4 10a4 4 0 0 1-8 0c0-4 3-6 4-10z"/><path d="M5 19a9 9 0 0 0 14 0"/></svg>
+          Satellite Hotspots
+          <span class="nav-badge" id="navHotspotBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="spread">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+          Spread Simulation
+        </button>
+        <button class="nav-item" data-view="smoke">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          Smoke Detection
+        </button>
+
+        <div class="nav-group-label">Forecast &amp; Strategy</div>
+        <button class="nav-item" data-view="rainfall">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><line x1="8" y1="19" x2="8" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="16" y1="19" x2="16" y2="21"/></svg>
+          Rainfall Prediction
+        </button>
+        <button class="nav-item" data-view="zones">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Zone Prioritisation
+        </button>
+        <button class="nav-item" data-view="routes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+          Emergency Routes
+        </button>
+
+        <div class="nav-group-label">Response &amp; Intel</div>
+        <button class="nav-item" data-view="offline">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l22 22"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+          Offline Alerts &amp; SMS
+          <span class="nav-badge emerald" id="navQueueBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Historical Analysis
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="db-status">
+          <span class="status-dot" id="dbDot"></span>
+          <span id="dbStatusText">Connecting Supabase…</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnOfflineSim" style="justify-content:center;">
+          Toggle Offline Simulation
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu">☰</button>
+        <div class="topbar-title-wrap">
+          <h1 id="viewTitle">Command Map &amp; AI Risk</h1>
+          <p id="viewSubtitle">Live satellite fire hotspots, thermal risk heatmap &amp; automated GPS monitoring</p>
+        </div>
+
+        <div class="topbar-controls">
+          <button class="btn btn-sm" id="btnLiveSyncToggle" title="Pause or resume real-time 60-second auto-tracking" style="border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.12);color:#6ee7b7;font-family:var(--font-mono);">
+            <span class="status-dot" id="liveDot" style="width:7px;height:7px;"></span>
+            <span id="liveCountdownLabel">LIVE · 60s</span>
+          </button>
+          <div class="unit-toggle" id="unitToggle" title="Switch temperature unit">
+            <button type="button" data-unit="C" class="active">°C</button>
+            <button type="button" data-unit="F">°F</button>
+          </div>
+          <select class="select-pill" id="regionSelect" aria-label="Select forest region"></select>
+          <button class="btn" id="btnRefreshLive" title="Refresh live Open-Meteo GPS weather & Supabase data">
+            ↻ Refresh Live
+          </button>
+          <button class="btn" id="btnCmdPalette" title="Command Palette">
+            ⌘ Search <span class="kbd">Ctrl+K</span>
+          </button>
+          <button class="btn" id="btnOpenPitch" title="Hackathon judge demo, live system health & pitch summary" style="border-color:rgba(245,158,11,0.45);color:#fde68a;">
+            🏆 Pitch Demo
+          </button>
+          <button class="btn" id="btnOpenSitrep">
+            Export SITREP
+          </button>
+          <button class="btn" id="btnConnectLaptopGps" title="Connect laptop GPS, save location to Supabase, and analyse live moisture, humidity & temperature">
+            📍 Connect Laptop GPS
+          </button>
+          <button class="btn btn-primary" id="btnOpenAddArea">
+            + Add GPS Area
+          </button>
+        </div>
+      </header>
+
+      <!-- Auto-Alert Banner (appears when Temp > 42°C & RH < 30% OR AI Risk > 80%) -->
+      <div class="alert-banner" id="autoAlertBanner" role="alert">
+        <div>
+          <strong>🚨 ENVIROVA AUTO-ALERT TRIGGERED:</strong>
+          <span id="autoAlertBannerText">Extreme fire risk detected.</span>
+        </div>
+        <div class="alert-banner-actions">
+          <a class="btn btn-danger btn-sm" id="bannerSmsLink" href="#">Send SMS Now</a>
+          <button class="btn btn-sm" id="bannerLogBtn">Acknowledge</button>
+        </div>
+      </div>
+
+      <main class="content">
+        <!-- Friendly Live Temperature & Place Search Strip -->
+        <section class="friendly-strip" id="friendlyTempStrip">
+          <div>
+            <div class="friendly-hero-temp">
+              <div class="weather-emoji" id="heroEmoji">🌤️</div>
+              <div>
+                <div class="hero-temp-value" id="heroTemp">--°C</div>
+              </div>
+              <div class="hero-temp-details">
+                <strong id="heroPlace">Loading live temperature…</strong>
+                <span id="heroSub">Feels like -- · High / Low -- · Humidity --</span>
+              </div>
+            </div>
+            <div class="hero-advice" id="heroAdvice">
+              Search any city, hill station, or forest area on the right to see its exact live temperature, soil moisture, humidity, and friendly fire-safety advice.
+            </div>
+            <div class="quick-actions-row mt-1">
+              <span class="meta-pill" id="heroElevation">Elev: --</span>
+              <span class="meta-pill" id="heroUv">UV: --</span>
+              <span class="meta-pill" id="heroPressure">Pressure: --</span>
+              <span class="meta-pill" id="heroSun">Sunrise/Sunset: --</span>
+              <span class="meta-pill" id="heroLocalTime">Local: --</span>
+            </div>
+          </div>
+
+          <div class="place-search-wrap">
+            <div class="place-search-row">
+              <input class="input" id="placeSearchInput" type="text" placeholder="Search any city or forest (e.g. Ooty, Bandipur)…" autocomplete="off" />
+              <button class="btn btn-primary btn-sm" id="btnPlaceSearch" style="height:36px;">Search</button>
+            </div>
+            <div class="place-dropdown" id="placeDropdown"></div>
+            <div class="quick-actions-row">
+              <button class="btn btn-sm" id="btnSpeakStatus" title="Listen to the current temperature & risk summary">🔊 Read Aloud</button>
+              <button class="btn btn-sm" id="btnSaveCurrentPlace" title="Save this searched place to Supabase monitored areas">💾 Save Area</button>
+              <button class="btn btn-ghost btn-sm" data-goto="rainfall">24h &amp; 7d Forecast →</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Global KPI Row -->
+        <section class="kpi-grid">
+          <div class="kpi-card" style="--accent: #ef4444;">
+            <div class="kpi-label"><span>Peak AI Fire Risk</span><span class="mono">LIMIT 80%</span></div>
+            <div class="kpi-value" id="kpiPeakRisk">--</div>
+            <div class="kpi-sub" id="kpiPeakZone">Loading forest zones…</div>
+          </div>
+          <div class="kpi-card" style="--accent: #f97316;">
+            <div class="kpi-label"><span>Active Hotspots</span><span class="mono">VIIRS / MODIS</span></div>
+            <div class="kpi-value" id="kpiHotspots">--</div>
+            <div class="kpi-sub" id="kpiHotspotSub">Synced from Supabase</div>
+          </div>
+          <div class="kpi-card" style="--accent: #38bdf8;">
+            <div class="kpi-label"><span>Live Weather / Rain</span><span class="mono" id="kpiWeatherSrc">OPEN-METEO</span></div>
+            <div class="kpi-value" id="kpiTempHum">--</div>
+            <div class="kpi-sub" id="kpiRainWind">Checking GPS conditions…</div>
+          </div>
+          <div class="kpi-card" style="--accent: #10b981;">
+            <div class="kpi-label"><span>Air Quality (PM2.5)</span><span class="mono">SMOKE INDEX</span></div>
+            <div class="kpi-value" id="kpiAqi">--</div>
+            <div class="kpi-sub" id="kpiAqiSub">Estimating plume dispersion…</div>
+          </div>
+        </section>
+
+        <!-- VIEW 1: COMMAND MAP (Always keeps map accessible!) -->
+        <section class="view-panel active" id="view-command">
+          <div class="grid-map">
+            <div class="map-shell">
+              <div class="map-hud-top">
+                <div class="map-chip-group" id="layerChips">
+                  <button class="map-chip fire active" data-layer="hotspots">Satellite Hotspots</button>
+                  <button class="map-chip active" data-layer="heatmap">Risk Heatmap</button>
+                  <button class="map-chip active" data-layer="zones">Forest Zones</button>
+                  <button class="map-chip" data-layer="historical">Historical Clusters</button>
+                </div>
+                <div class="map-chip-group" id="basemapChips">
+                  <button class="map-chip active" data-basemap="dark">Dark</button>
+                  <button class="map-chip" data-basemap="satellite">Satellite</button>
+                  <button class="map-chip" data-basemap="terrain">Terrain</button>
+                </div>
+              </div>
+              <div id="envirovaMap"></div>
+              <div class="pick-banner" id="mapPickBanner">
+                Click anywhere on the map to set GPS coordinates
+                <button class="btn btn-sm" id="btnCancelPick" style="background:#03150e;color:#fff;border:none;">Cancel</button>
+              </div>
+              <div class="map-legend">
+                <span><i class="legend-dot" style="background:#ef4444"></i>Critical (&gt;80)</span>
+                <span><i class="legend-dot" style="background:#f97316"></i>High</span>
+                <span><i class="legend-dot" style="background:#f59e0b"></i>Elevated</span>
+                <span><i class="legend-dot" style="background:#10b981"></i>Low Risk</span>
+              </div>
+            </div>
+
+            <!-- AI Wildfire Risk Prediction Card -->
+            <div class="ai-card" id="commandAiCard">
+              <div class="space-between">
+                <div>
+                  <span class="tag tag-info" id="selectedZoneTag">SELECT ZONE</span>
+                  <h3 style="margin:6px 0 0;font-family:var(--font-display);" id="selectedZoneName">Nilgiris &amp; Bandipur</h3>
+                </div>
+                <button class="btn btn-sm" id="btnSimulateSelected">Simulate Spread</button>
+              </div>
+
+              <table class="ai-factor-table">
+                <thead>
+                  <tr><th>Environmental factor</th><th>Live Reading</th></tr>
+                </thead>
+                <tbody id="commandAiFactors"></tbody>
+              </table>
+
+              <div class="ai-score-box">
+                <div class="label">AI Wildfire Risk Prediction</div>
+                <div class="ai-score-row">
+                  <div class="ai-score-num" id="commandAiScore">--/100</div>
+                  <span class="risk-pill" id="commandAiBadge">--</span>
+                </div>
+                <div class="ai-bar-track">
+                  <div class="ai-bar-fill" id="commandAiBar" style="width:0%"></div>
+                </div>
+                <div class="ai-disclaimer" id="commandAiMeta">Multi-factor model · Auto-alerts stored numbers when Temp &gt; 42°C &amp; RH &lt; 30% or Score &gt; 80%.</div>
+              </div>
+
+              <div class="briefing-box" id="tacticalBriefing">
+                Loading tactical risk summary…
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>Auto-Alert Rule Status</h3>
+                <button class="btn btn-sm" data-goto="gps-alerts">Manage GPS &amp; Numbers</button>
+              </div>
+              <div class="rule-grid" id="commandRuleGrid"></div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>Ranger Action Checklist</h3>
+                <span class="tag tag-low" id="checklistProgress">0/5 DONE</span>
+              </div>
+              <div id="rangerChecklist"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>📡 Real-Time Telemetry Feed (Live Stream)</h3>
+                <p class="card-subtitle">Tracks NASA EONET global wildfires, Open-Meteo live weather &amp; AQI, GPS locks, and Supabase Realtime events</p>
+              </div>
+              <span class="tag tag-low" id="nasaLiveCountTag">NASA LIVE: --</span>
+            </div>
+            <div id="liveTickerFeed" class="mono" style="font-size:0.76rem;color:var(--text-muted);display:flex;flex-direction:column;gap:6px;max-height:165px;overflow-y:auto;"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: GPS FOREST MONITOR & AI AUTO-ALERT ENGINE -->
+        <section class="view-panel" id="view-gps-alerts">
+          <!-- Laptop GPS Live Moisture / Humidity / Temperature Analysis Card -->
+          <div class="card" id="laptopGpsCard" style="border-color:rgba(16,185,129,0.34);background:linear-gradient(135deg,rgba(12,24,20,0.95),rgba(7,14,12,0.96));">
+            <div class="card-header">
+              <div>
+                <h3>📍 Laptop GPS Live Telemetry — Moisture, Humidity &amp; Temperature</h3>
+                <p class="card-subtitle" id="laptopGpsMeta">Connect your laptop GPS to save your location to Supabase and analyse real-time soil/vegetation moisture, humidity, dew point, VPD &amp; temperature.</p>
+              </div>
+              <div class="flex-row">
+                <span class="tag tag-info" id="laptopGpsSourceTag">NOT CONNECTED</span>
+                <button class="btn btn-primary btn-sm" id="btnConnectLaptopGpsCard">Connect &amp; Save Laptop GPS</button>
+              </div>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-card" style="--accent:#f97316;">
+                <div class="kpi-label"><span>Live Temperature</span><span class="mono">LIMIT 42°C</span></div>
+                <div class="kpi-value" id="lgTemp">--</div>
+                <div class="kpi-sub" id="lgDew">Dew point: --</div>
+              </div>
+              <div class="kpi-card" style="--accent:#38bdf8;">
+                <div class="kpi-label"><span>Relative Humidity</span><span class="mono">LIMIT 30%</span></div>
+                <div class="kpi-value" id="lgHum">--</div>
+                <div class="kpi-sub" id="lgVpd">VPD dryness: --</div>
+              </div>
+              <div class="kpi-card" style="--accent:#10b981;">
+                <div class="kpi-label"><span>Soil / Veg Moisture</span><span class="mono">0–9 CM DEPTH</span></div>
+                <div class="kpi-value" id="lgMoisture">--</div>
+                <div class="kpi-sub" id="lgMoistureLabel">Awaiting GPS lock…</div>
+              </div>
+              <div class="kpi-card" style="--accent:#ef4444;">
+                <div class="kpi-label"><span>Saved GPS &amp; AI Risk</span><span class="mono">SUPABASE</span></div>
+                <div class="kpi-value" id="lgRisk">--</div>
+                <div class="kpi-sub" id="lgCoords">Lat / Lng: --</div>
+              </div>
+            </div>
+            <div class="briefing-box mt-2" id="laptopGpsAnalysis">
+              Click <strong>Connect &amp; Save Laptop GPS</strong> to detect your laptop coordinates (hardware/OS GPS with automatic Wi-Fi/network fallback if OS location is off), save them in Supabase <code>envirova_forest_areas</code>, and run a full moisture, humidity &amp; temperature analysis.
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="ai-card">
+              <div class="space-between">
+                <div>
+                  <h2 style="margin:0;font-family:var(--font-display);">Interactive AI Fire Predictor</h2>
+                  <p class="card-subtitle">Test thresholds or load live GPS readings for any forest zone</p>
+                </div>
+                <button class="btn btn-sm" id="btnLoadRefExample">Load 42°C Example</button>
+              </div>
+
+              <div class="form-grid">
+                <div class="range-wrap">
+                  <div class="range-head"><span>Temperature</span><strong id="lblSimTemp">42°C</strong></div>
+                  <input type="range" id="simTemp" min="15" max="52" step="0.5" value="42" />
+                </div>
+                <div class="range-wrap">
+                  <div class="range-head"><span>Humidity</span><strong id="lblSimHum">18%</strong></div>
+                  <input type="range" id="simHum" min="5" max="95" step="1" value="18" />
+                </div>
+                <div class="range-wrap">
+                  <div class="range-head"><span>Wind Speed</span><strong id="lblSimWind">35 km/h</strong></div>
+                  <input type="range" id="simWind" min="0" max="80" step="1" value="35" />
+                </div>
+                <div class="range-wrap">
+                  <div class="range-head"><span>Rainfall</span><strong id="lblSimRain">0.0 mm</strong></div>
+                  <input type="range" id="simRain" min="0" max="30" step="0.5" value="0" />
+                </div>
+                <div class="field full">
+                  <label for="simVeg">Vegetation Moisture</label>
+                  <select class="select" id="simVeg">
+                    <option value="very_low">Very Low (Dry Grass / Drought)</option>
+                    <option value="low" selected>Low (Seasonal Dry Scrub)</option>
+                    <option value="moderate">Moderate (Mixed Canopy)</option>
+                    <option value="high">High (Moist Rainforest)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="ai-score-box">
+                <div class="label">Illustrative AI prediction</div>
+                <div class="ai-score-row">
+                  <div class="ai-score-num" id="labAiScore">87/100</div>
+                  <span class="risk-pill" id="labAiBadge">High risk</span>
+                </div>
+                <div class="ai-bar-track">
+                  <div class="ai-bar-fill" id="labAiBar" style="width:87%"></div>
+                </div>
+                <div class="ai-disclaimer" id="labAiTriggerMsg">Calibrated prediction model · Triggers alert above 80/100 or when Temp &gt; 42°C &amp; Humidity &lt; 30%.</div>
+              </div>
+
+              <div class="flex-row">
+                <button class="btn btn-danger" id="btnTestAutoAlert">Trigger Auto-Alert to Stored Numbers</button>
+                <button class="btn" id="btnUseMyGpsNow">Use My Live GPS</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Monitored GPS Forest Areas</h3>
+                  <p class="card-subtitle">Stored in Supabase · Live Open-Meteo temperature &amp; humidity checks</p>
+                </div>
+                <button class="btn btn-primary btn-sm" id="btnAddAreaInline">+ Add Area</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Forest Zone</th>
+                      <th>Temp / RH</th>
+                      <th>AI Risk</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="gpsAreasTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Recent Auto-Alerts &amp; Dispatches (Supabase Log)</h3>
+                <p class="card-subtitle">Every threshold breach (&gt;42°C &amp; &lt;30% RH or AI &gt;80%) is logged with GPS coordinates</p>
+              </div>
+              <button class="btn btn-sm" data-goto="offline">Configure Phone Numbers</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Time</th><th>Forest Area</th><th>Trigger</th><th>Metrics</th><th>Risk</th><th>Status</th></tr>
+                </thead>
+                <tbody id="alertHistoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: SATELLITE FIRE DETECTION -->
+        <section class="view-panel" id="view-satellite">
+          <div class="grid-2">
+            <div class="card" style="grid-column: 1 / -1;">
+              <div class="card-header">
+                <div>
+                  <h3>Satellite Fire Detections (VIIRS / MODIS)</h3>
+                  <p class="card-subtitle">Thermal anomalies synced with Supabase · Filter by satellite or confidence</p>
+                </div>
+                <div class="flex-row">
+                  <select class="select-pill" id="satFilter">
+                    <option value="all">All Satellites + NASA Live</option>
+                    <option value="NASA EONET">NASA EONET (Live Global)</option>
+                    <option value="VIIRS NOAA-20">VIIRS NOAA-20</option>
+                    <option value="VIIRS S-NPP">VIIRS S-NPP</option>
+                    <option value="MODIS Aqua">MODIS Aqua</option>
+                    <option value="MODIS Terra">MODIS Terra</option>
+                  </select>
+                  <button class="btn btn-primary btn-sm" id="btnSimulateSatScan">+ Log New Scan Detection</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Satellite</th><th>Coordinates</th><th>Brightness (K)</th><th>FRP (MW)</th><th>Confidence</th><th>Detected</th><th>Map</th></tr>
+                  </thead>
+                  <tbody id="hotspotsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: FIRE SPREAD SIMULATION -->
+        <section class="view-panel" id="view-spread">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Rothermel Wind-Driven Spread Controls</h3>
+                  <p class="card-subtitle">Simulate fire expansion on the Command Map based on wind, humidity &amp; slope</p>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field full">
+                  <label for="spreadOriginSelect">Ignition Origin Forest Zone</label>
+                  <select class="select" id="spreadOriginSelect"></select>
+                </div>
+                <div class="range-wrap">
+                  <div class="range-head"><span>Wind Speed</span><strong id="lblSpWind">28 km/h</strong></div>
+                  <input type="range" id="spWind" min="2" max="75" value="28" />
+                </div>
+                <div class="range-wrap">
+                  <div class="range-head"><span>Wind From Direction</span><strong id="lblSpDir">245° WSW</strong></div>
+                  <input type="range" id="spDir" min="0" max="359" value="245" />
+                </div>
+                <div class="range-wrap">
+                  <div class="range-head"><span>Humidity</span><strong id="lblSpHum">22%</strong></div>
+                  <input type="range" id="spHum" min="8" max="90" value="22" />
+                </div>
+                <div class="range-wrap">
+                  <div class="range-head"><span>Terrain Slope</span><strong id="lblSpSlope">18°</strong></div>
+                  <input type="range" id="spSlope" min="0" max="45" value="18" />
+                </div>
+                <div class="range-wrap full">
+                  <div class="range-head"><span>Projection Horizon</span><strong id="lblSpHours">6 hours</strong></div>
+                  <input type="range" id="spHours" min="1" max="12" value="6" />
+                </div>
+              </div>
+              <div class="flex-row mt-2">
+                <button class="btn btn-primary" id="btnRunSpread">▶ Run Simulation on Map</button>
+                <button class="btn" id="btnPlaySpread">Animate 1→12h</button>
+                <button class="btn btn-ghost" id="btnClearSpread">Clear Overlay</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Projected Spread Telemetry</h3>
+                <span class="tag tag-high" id="spreadDirTag">DOWNWIND → ENE</span>
+              </div>
+              <div class="kpi-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+                <div class="kpi-card" style="--accent:#ef4444;">
+                  <div class="kpi-label"><span>Estimated Burned Area</span></div>
+                  <div class="kpi-value" id="spBurnedHa">--</div>
+                  <div class="kpi-sub">hectares in horizon</div>
+                </div>
+                <div class="kpi-card" style="--accent:#f97316;">
+                  <div class="kpi-label"><span>Spread Rate</span></div>
+                  <div class="kpi-value" id="spRate">--</div>
+                  <div class="kpi-sub">km/h forward front</div>
+                </div>
+                <div class="kpi-card" style="--accent:#f59e0b;">
+                  <div class="kpi-label"><span>Fireline Perimeter</span></div>
+                  <div class="kpi-value" id="spPerimeter">--</div>
+                  <div class="kpi-sub">km active containment</div>
+                </div>
+                <div class="kpi-card" style="--accent:#38bdf8;">
+                  <div class="kpi-label"><span>Max Forward Reach</span></div>
+                  <div class="kpi-value" id="spReach">--</div>
+                  <div class="kpi-sub">km from origin</div>
+                </div>
+              </div>
+              <div class="briefing-box mt-2" id="spreadSummaryNote">
+                Click <strong>Run Simulation on Map</strong> to draw wind-driven fire perimeters directly over your forest zone and inspect the Command Map.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: SMOKE DETECTION -->
+        <section class="view-panel" id="view-smoke">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Watchtower AI Smoke Feed (Simulated)</h3>
+                  <p class="card-subtitle">Real-time particle plume visualizer with AI bounding box</p>
+                </div>
+                <span class="tag tag-critical">LIVE CV</span>
+              </div>
+              <div class="camera-frame">
+                <canvas id="watchtowerCanvas" width="480" height="270"></canvas>
+              </div>
+              <div class="range-wrap mt-2">
+                <div class="range-head"><span>Simulated Smoke Density</span><strong id="lblSmokeIntensity">85%</strong></div>
+                <input type="range" id="smokeIntensity" min="0" max="100" value="85" />
+              </div>
+              <div class="flex-row mt-2">
+                <button class="btn btn-danger btn-sm" id="btnLogWatchtowerSmoke">Log Smoke Event to Supabase</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Upload Image or Live Webcam Analyzer</h3>
+                  <p class="card-subtitle">Client-side Canvas plume detector (grey low-saturation smoke check)</p>
+                </div>
+              </div>
+              <div class="camera-frame">
+                <canvas id="smokeAnalyzeCanvas" width="480" height="270"></canvas>
+                <video id="smokeWebcam" autoplay playsinline muted style="display:none;"></video>
+              </div>
+              <div class="flex-row mt-2">
+                <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                  Upload Photo
+                  <input type="file" id="smokeFileInput" accept="image/*" style="display:none;" />
+                </label>
+                <button class="btn btn-sm" id="btnStartWebcam">Use Webcam</button>
+                <button class="btn btn-ghost btn-sm" id="btnStopWebcam">Stop Cam</button>
+              </div>
+              <div class="briefing-box mt-2" id="smokeAnalyzeResult">
+                Upload a forest photo or start your webcam to run on-device smoke plume detection.
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>IoT Smoke Sensors &amp; Detection Log (Supabase)</h3>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Source</th><th>Type</th><th>Confidence</th><th>PM2.5</th><th>CO (ppm)</th><th>Status</th><th>Time</th></tr>
+                </thead>
+                <tbody id="smokeTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: RAINFALL PREDICTION -->
+        <section class="view-panel" id="view-rainfall">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Next 24 Hours — Accurate Temperature &amp; Humidity Curve</h3>
+                <p class="card-subtitle">Hourly Open-Meteo model readings for the selected place or GPS zone</p>
+              </div>
+              <button class="btn btn-sm" id="btnSpeakForecast">🔊 Read Forecast</button>
+            </div>
+            <div class="chart-box" style="height:230px;"><canvas id="hourlyTempChart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>7-Day Rainfall vs Projected Fire Risk (Open-Meteo Live)</h3>
+                <p class="card-subtitle" id="rainForecastSubtitle">Analyzing upcoming precipitation &amp; fuel-moisture recovery</p>
+              </div>
+              <button class="btn btn-sm" id="btnRefreshRain">↻ Re-Fetch GPS Forecast</button>
+            </div>
+            <div class="chart-box"><canvas id="rainfallChart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Daily Fire-Weather Outlook</h3></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Day</th><th>Max Temp</th><th>Min Humidity</th><th>Wind Max</th><th>Rainfall</th><th>Rain Prob</th><th>Est. Fire Risk</th></tr>
+                </thead>
+                <tbody id="rainfallTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 7: FOREST ZONE PRIORITISATION -->
+        <section class="view-panel" id="view-zones">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Forest Zone Vulnerability Prioritisation</h3>
+                <p class="card-subtitle">Ranked by AI risk score, active hotspots, slope, settlement proximity &amp; fire history</p>
+              </div>
+              <input class="input" id="zoneSearchInput" placeholder="Search forest zone…" style="max-width:220px;" />
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Rank</th><th>Forest Zone</th><th>Priority</th><th>Composite</th><th>AI Risk</th><th>Slope</th><th>Settlement</th><th>History</th><th>Action</th></tr>
+                </thead>
+                <tbody id="zonesPriorityBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 8: EMERGENCY ROUTE FINDER -->
+        <section class="view-panel" id="view-routes">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Safe Emergency Route Finder (A* Avoidance)</h3>
+                  <p class="card-subtitle">Calculates low-risk corridors around active fires &amp; downwind smoke plumes</p>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field full">
+                  <label for="routeStartSelect">Origin / Rescue Base</label>
+                  <select class="select" id="routeStartSelect"></select>
+                </div>
+                <div class="field full">
+                  <label for="routeEndSelect">Target Forest Zone</label>
+                  <select class="select" id="routeEndSelect"></select>
+                </div>
+              </div>
+              <div class="flex-row mt-2">
+                <button class="btn btn-primary" id="btnComputeRoute">Compute Safest Route</button>
+                <button class="btn btn-ghost" id="btnClearRoute">Clear Route</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3>Route Safety Comparison</h3></div>
+              <div class="kpi-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+                <div class="kpi-card" style="--accent:#10b981;">
+                  <div class="kpi-label"><span>Safe Distance / ETA</span></div>
+                  <div class="kpi-value" id="rtDist">--</div>
+                  <div class="kpi-sub" id="rtEta">A* corridor</div>
+                </div>
+                <div class="kpi-card" style="--accent:#38bdf8;">
+                  <div class="kpi-label"><span>Hazard Exposure Drop</span></div>
+                  <div class="kpi-value" id="rtReduction">--</div>
+                  <div class="kpi-sub" id="rtExposure">vs direct line</div>
+                </div>
+              </div>
+              <div class="briefing-box mt-2" id="routeAdviceBox">
+                Select an origin and destination zone, then click <strong>Compute Safest Route</strong> to plot the green rescue corridor on the Command Map.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 9: OFFLINE EMERGENCY ALERTS & STORED PHONE NUMBERS -->
+        <section class="view-panel" id="view-offline">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Stored Emergency Phone Numbers (Supabase)</h3>
+                  <p class="card-subtitle">Auto-alerted when Temp &gt; 42°C &amp; Humidity &lt; 30% OR AI Risk &gt; 80%</p>
+                </div>
+              </div>
+              <form id="addContactForm" class="form-grid">
+                <div class="field">
+                  <label for="cName">Officer / Contact Name</label>
+                  <input class="input" id="cName" required placeholder="e.g. Ranger Arun" />
+                </div>
+                <div class="field">
+                  <label for="cRole">Role</label>
+                  <input class="input" id="cRole" placeholder="Range Officer" value="Forest Officer" />
+                </div>
+                <div class="field full">
+                  <label for="cPhone">Phone Number (with country code)</label>
+                  <input class="input mono" id="cPhone" required placeholder="+919876543210" />
+                </div>
+                <div class="field">
+                  <label for="cTempThr">Temp Threshold (°C)</label>
+                  <input class="input mono" id="cTempThr" type="number" value="42" />
+                </div>
+                <div class="field">
+                  <label for="cHumThr">Humidity Threshold (%)</label>
+                  <input class="input mono" id="cHumThr" type="number" value="30" />
+                </div>
+                <div class="field full">
+                  <button class="btn btn-primary" type="submit">+ Save Phone Number to Supabase</button>
+                </div>
+              </form>
+              <div class="table-wrap mt-2">
+                <table class="data-table">
+                  <thead><tr><th>Name</th><th>Phone</th><th>Rules</th><th>Active</th><th></th></tr></thead>
+                  <tbody id="contactsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Offline Emergency SOS &amp; Queue</h3>
+                  <p class="card-subtitle">Works offline via PWA cache, local queue, SMS URI, Web Share &amp; Beacon JSON</p>
+                </div>
+                <span class="tag tag-info" id="connStatusTag">ONLINE</span>
+              </div>
+              <div class="field">
+                <label for="sosMessage">Emergency Message</label>
+                <textarea class="textarea" id="sosMessage" rows="3">EMERGENCY [ENVIROVA]: Possible wildfire threat detected. Requesting immediate forest response team and water tender dispatch.</textarea>
+              </div>
+              <div class="flex-row mt-2">
+                <button class="btn btn-danger" id="btnSendSos">Send / Queue SOS Alert</button>
+                <a class="btn" id="btnDirectSms" href="#">Open SMS App</a>
+                <button class="btn btn-ghost" id="btnDownloadBeacon">Download Beacon JSON</button>
+              </div>
+              <div class="flex-row mt-2">
+                <button class="btn btn-sm" id="btnEnableNotifications">Enable Push Alerts</button>
+                <button class="btn btn-sm" id="btnSyncQueue">Sync Offline Queue to Supabase</button>
+              </div>
+              <div class="briefing-box mt-2" id="offlineQueueBox">
+                Offline queue is empty. When internet drops, alerts are saved locally and dispatched via SMS intent or synced automatically once reconnected.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 10: HISTORICAL FIRE ANALYSIS -->
+        <section class="view-panel" id="view-history">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Historical Fire Analysis &amp; Recurring Locations</h3>
+                <p class="card-subtitle">Filter past forest fires from Supabase &amp; export CSV/JSON</p>
+              </div>
+              <div class="flex-row">
+                <select class="select-pill" id="histYearFilter"><option value="all">All Years</option></select>
+                <button class="btn btn-sm" id="btnExportCsv">Export CSV</button>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="chart-box"><canvas id="histYearChart"></canvas></div>
+              <div class="chart-box"><canvas id="histCauseChart"></canvas></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Recurring Fire Incidents Log</h3></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Location</th><th>Year / Month</th><th>Burned (ha)</th><th>Cause</th><th>Severity</th></tr>
+                </thead>
+                <tbody id="histTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add GPS Forest Area Modal -->
+  <div class="modal-backdrop" id="addAreaModal">
+    <div class="modal">
+      <div class="card-header">
+        <h3>Add GPS-Monitored Forest Area</h3>
+        <button class="btn btn-ghost btn-sm" data-close="addAreaModal">✕</button>
+      </div>
+      <form id="addAreaForm" class="form-grid">
+        <div class="field full">
+          <label for="aName">Forest Area Name</label>
+          <input class="input" id="aName" required placeholder="e.g. Anamalai Tiger Reserve" />
+        </div>
+        <div class="field">
+          <label for="aLat">Latitude (GPS)</label>
+          <input class="input mono" id="aLat" type="number" step="any" required placeholder="10.4210" />
+        </div>
+        <div class="field">
+          <label for="aLng">Longitude (GPS)</label>
+          <input class="input mono" id="aLng" type="number" step="any" required placeholder="77.0410" />
+        </div>
+        <div class="field full flex-row">
+          <button type="button" class="btn btn-sm" id="btnModalGps">Use Device GPS</button>
+          <button type="button" class="btn btn-sm" id="btnModalPickMap">Pick on Map</button>
+        </div>
+        <div class="field">
+          <label for="aVeg">Vegetation Moisture</label>
+          <select class="select" id="aVeg">
+            <option value="very_low">Very Low</option>
+            <option value="low" selected>Low</option>
+            <option value="moderate">Moderate</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="aRadius">Monitor Radius (km)</label>
+          <input class="input mono" id="aRadius" type="number" value="15" min="2" max="100" />
+        </div>
+        <div class="field">
+          <label for="aSlope">Avg Slope (°)</label>
+          <input class="input mono" id="aSlope" type="number" value="18" min="0" max="60" />
+        </div>
+        <div class="field">
+          <label for="aHist">Past Fire Count</label>
+          <input class="input mono" id="aHist" type="number" value="8" min="0" />
+        </div>
+        <div class="field full flex-row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-ghost" data-close="addAreaModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save &amp; Analyse Live GPS</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Command Palette Modal (Ctrl+K) -->
+  <div class="modal-backdrop" id="cmdModal">
+    <div class="modal">
+      <div class="card-header">
+        <h3>Envirova Command Palette</h3>
+        <button class="btn btn-ghost btn-sm" data-close="cmdModal">ESC</button>
+      </div>
+      <input class="input" id="cmdSearch" placeholder="Jump to module, run simulation, trigger GPS check…" />
+      <div id="cmdResults" class="mt-2"></div>
+    </div>
+  </div>
+
+  <!-- SITREP Export Modal -->
+  <div class="modal-backdrop" id="sitrepModal">
+    <div class="modal">
+      <div class="card-header">
+        <h3>Tactical SITREP Report</h3>
+        <button class="btn btn-ghost btn-sm" data-close="sitrepModal">✕</button>
+      </div>
+      <textarea class="textarea mono" id="sitrepText" rows="14" readonly></textarea>
+      <div class="flex-row mt-2" style="justify-content:flex-end;">
+        <button class="btn" id="btnPrintSitrep">Print Report</button>
+        <button class="btn btn-primary" id="btnDownloadSitrep">Download .md</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hackathon Judge Demo & Live System Health Modal -->
+  <div class="modal-backdrop" id="pitchModal">
+    <div class="modal" style="width:min(640px,100%);">
+      <div class="card-header">
+        <h3>🏆 Envirova — Hackathon Judge Demo Hub</h3>
+        <button class="btn btn-ghost btn-sm" data-close="pitchModal">✕</button>
+      </div>
+      <div class="briefing-box">
+        <strong>One-Line Pitch:</strong> Envirova is an AI-assisted, offline-capable wildfire command platform combining
+        <strong>NASA EONET live global wildfires</strong>, <strong>real-time GPS weather &amp; soil moisture</strong>,
+        <strong>real live AQI (PM2.5/CO)</strong>, <strong>automated &gt;42°C/&lt;30% RH &amp; &gt;80% AI SMS alerts</strong>,
+        <strong>Rothermel wind spread simulation</strong>, <strong>on-device smoke CV</strong>, and <strong>A* safe rescue routing</strong> — persisted live in <strong>Supabase</strong>.
+      </div>
+      <div class="rule-grid mt-2" id="systemHealthGrid"></div>
+      <div class="flex-row mt-2">
+        <button class="btn btn-danger" id="btnDemoExtremeAlert">🚨 Demo 43°C / 17% Auto-Alert</button>
+        <button class="btn btn-primary" id="btnDemoNasaRefresh">🛰 Fetch NASA Live Wildfires</button>
+        <button class="btn" id="btnCopyPitchSummary">📋 Copy Hackathon Summary</button>
+      </div>
+      <p class="dim mt-2" style="font-size:0.74rem;margin-bottom:0;">
+        Live APIs active with zero paid keys: <code>eonet.gsfc.nasa.gov</code> · <code>api.open-meteo.com</code> · <code>air-quality-api.open-meteo.com</code> · <code>geocoding-api.open-meteo.com</code> · <code>Supabase Realtime</code>
+      </p>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
