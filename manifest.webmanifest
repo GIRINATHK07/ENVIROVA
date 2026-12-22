@@ -1,0 +1,18 @@
+{
+  "name": "Envirova — Forest Fire Command Center",
+  "short_name": "Envirova",
+  "description": "Satellite fire detection, AI wildfire risk prediction, GPS auto-alerts, spread simulation, smoke detection, and offline emergency dispatch.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060a09",
+  "theme_color": "#10b981",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23060a09'/%3E%3Ccircle cx='96' cy='96' r='70' fill='%2310b981' fill-opacity='0.14' stroke='%2310b981' stroke-width='4'/%3E%3Cpath d='M96 38c14 24 38 36 38 66a38 38 0 0 1-76 0c0-18 10-32 20-44 2 10 8 16 14 18-4-14-4-26 4-40z' fill='%23f97316'/%3E%3Cpath d='M96 78c6 10 16 16 16 28a16 16 0 0 1-32 0c0-10 8-18 16-28z' fill='%23fde047'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
